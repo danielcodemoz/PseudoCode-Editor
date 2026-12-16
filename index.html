@@ -179,6 +179,7 @@
       text-align: right;
       user-select: none;
     }
+    #gutter .bad-line { background: #fecaca; color: #7f1d1d; border-radius: 3px; }
     #code {
       background: transparent;
       color: var(--text);
@@ -226,7 +227,7 @@
   </header>
   <main>
     <h1>Editor de pseudocódigo</h1>
-    <p class="lead">Ambiente mínimo para o ensino (2.º/3.º ciclo e Willow Coding Club). Palavras-chave em português. O interpretador é pequeno e <strong>não</strong> executa JavaScript.</p>
+    <p class="lead">Ambiente mínimo para o ensino (2.º/3.º ciclo e Willow Coding Club). Palavras-chave em português. O interpretador é pequeno e <strong>não</strong> executa JavaScript. A divisão de dois inteiros trunca (10/4 = 2); se um operando tiver parte decimal, a divisão é real (10/4.0 = 2.5).</p>
     <div>
       <span class="kw">se</span><span class="kw">senão</span><span class="kw">para</span><span class="kw">enquanto</span>
       <span class="kw">escrever</span><span class="kw">ler</span><span class="kw">inteiro</span>
@@ -243,6 +244,7 @@
           <option value="par">Par ou ímpar</option>
           <option value="tabuada">Tabuada do 3</option>
           <option value="soma">Soma com se</option>
+          <option value="circulo">Área com decimais</option>
         </select>
       </label>
     </div>
@@ -283,7 +285,8 @@ fimpara
     contar: 'inteiro i\npara i de 1 até 5 faça\n  escrever i\nfimpara\n',
     par: 'inteiro n\nn <- 7\nse n % 2 == 0 então\n  escrever n\n  escrever "é par"\nsenão\n  escrever n\n  escrever "é ímpar"\nfimse\n',
     tabuada: 'inteiro i\npara i de 1 até 10 faça\n  escrever "3 x " + i + " = " + (3 * i)\nfimpara\n',
-    soma: 'inteiro a\ninteiro b\na <- 4\nb <- 9\nescrever "soma = " + (a + b)\nse a + b > 10 então\n  escrever "é maior do que 10"\nsenão\n  escrever "não é maior do que 10"\nfimse\n'
+    soma: 'inteiro a\ninteiro b\na <- 4\nb <- 9\nescrever "soma = " + (a + b)\nse a + b > 10 então\n  escrever "é maior do que 10"\nsenão\n  escrever "não é maior do que 10"\nfimse\n',
+    circulo: 'pi <- 3.14\nr <- 2.5\nescrever "área ≈ " + (pi * r * r)\nescrever "10/4 inteiro = " + (10 / 4)\nescrever "10/4.0 real = " + (10 / 4.0)\n'
   };
 
   function fold(s) {
@@ -314,10 +317,13 @@ fimpara
         push("STR", s, sl, sc);
         continue;
       }
-      if (/[0-9]/.test(ch)) {
+      if (/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(src[i + 1] || ""))) {
         let n = "";
-        while (i < src.length && /[0-9]/.test(src[i])) { n += src[i]; i++; col++; }
-        push("NUM", Number(n), sl, sc);
+        while (i < src.length && /[0-9.]/.test(src[i])) {
+          if (src[i] === "." && n.indexOf(".") >= 0) break;
+          n += src[i]; i++; col++;
+        }
+        push("NUM", { n: Number(n), real: n.indexOf(".") >= 0 }, sl, sc);
         continue;
       }
       if (/[A-Za-zÀ-ÿ_]/.test(ch)) {
@@ -509,7 +515,11 @@ fimpara
     return this.primary();
   };
   Parser.prototype.primary = function () {
-    if (this.at("NUM")) return { type: "num", value: this.eat("NUM").value };
+    if (this.at("NUM")) {
+      const raw = this.eat("NUM").value;
+      if (raw && typeof raw === "object") return { type: "num", value: raw.n, real: !!raw.real };
+      return { type: "num", value: raw, real: false };
+    }
     if (this.at("STR")) return { type: "str", value: this.eat("STR").value };
     if (this.at("KW", "verdadeiro")) { this.p++; return { type: "num", value: 1 }; }
     if (this.at("KW", "falso")) { this.p++; return { type: "num", value: 0 }; }
@@ -524,14 +534,25 @@ fimpara
     throw new Error("Na linha " + k.line + ": expressão inválida");
   };
 
+  function unwrap(v) {
+    return (v && typeof v === "object" && Object.prototype.hasOwnProperty.call(v, "__n")) ? v.__n : v;
+  }
+  function isRealVal(v) {
+    return !!(v && typeof v === "object" && v.__r);
+  }
+  function pack(n, real) {
+    return real ? { __n: n, __r: true } : n;
+  }
   function truthy(v) {
-    if (typeof v === "number") return v !== 0;
-    return String(v).length > 0;
+    const u = unwrap(v);
+    if (typeof u === "number") return u !== 0;
+    return String(u).length > 0;
   }
   function num(v, line) {
-    if (typeof v === "number") return v;
-    const n = Number(v);
-    if (Number.isNaN(n)) throw new Error("Na linha " + line + ": esperado um número, veio \"" + v + "\"");
+    const u = unwrap(v);
+    if (typeof u === "number") return u;
+    const n = Number(u);
+    if (Number.isNaN(n)) throw new Error("Na linha " + line + ": esperado um número, veio \"" + u + "\"");
     return n;
   }
 
@@ -548,7 +569,7 @@ fimpara
     function ev(node, line) {
       step();
       switch (node.type) {
-        case "num": return node.value;
+        case "num": return node.real ? { __n: node.value, __r: true } : node.value;
         case "str": return node.value;
         case "var":
           if (!(node.name in env)) throw new Error("Na linha " + line + ": variável '" + node.name + "' não definida");
@@ -556,22 +577,25 @@ fimpara
         case "unary": {
           const v = ev(node.expr, line);
           if (node.op === "nao") return truthy(v) ? 0 : 1;
-          return -num(v, line);
+          return pack(-num(v, line), isRealVal(v));
         }
         case "binop": {
           const a = ev(node.left, line);
           const b = ev(node.right, line);
           const op = node.op;
           if (op === "+") {
-            if (typeof a === "string" || typeof b === "string") return String(a) + String(b);
-            return num(a, line) + num(b, line);
+            const ua = unwrap(a), ub = unwrap(b);
+            if (typeof ua === "string" || typeof ub === "string") return String(ua) + String(ub);
+            return pack(num(a, line) + num(b, line), isRealVal(a) || isRealVal(b));
           }
-          if (op === "-") return num(a, line) - num(b, line);
-          if (op === "*") return num(a, line) * num(b, line);
+          if (op === "-") return pack(num(a, line) - num(b, line), isRealVal(a) || isRealVal(b));
+          if (op === "*") return pack(num(a, line) * num(b, line), isRealVal(a) || isRealVal(b));
           if (op === "/") {
             const d = num(b, line);
             if (d === 0) throw new Error("Na linha " + line + ": divisão por zero");
-            return Math.trunc(num(a, line) / d);
+            const aa = num(a, line);
+            const real = isRealVal(a) || isRealVal(b);
+            return pack(real ? aa / d : Math.trunc(aa / d), real);
           }
           if (op === "%") {
             const d = num(b, line);
@@ -580,8 +604,8 @@ fimpara
           }
           if (op === "e") return (truthy(a) && truthy(b)) ? 1 : 0;
           if (op === "ou") return (truthy(a) || truthy(b)) ? 1 : 0;
-          if (op === "==") return a == b ? 1 : 0;
-          if (op === "!=") return a != b ? 1 : 0;
+          if (op === "==") return unwrap(a) == unwrap(b) ? 1 : 0;
+          if (op === "!=") return unwrap(a) != unwrap(b) ? 1 : 0;
           if (op === "<") return num(a, line) < num(b, line) ? 1 : 0;
           if (op === ">") return num(a, line) > num(b, line) ? 1 : 0;
           if (op === "<=") return num(a, line) <= num(b, line) ? 1 : 0;
@@ -598,7 +622,7 @@ fimpara
       step();
       switch (s.type) {
         case "escrever":
-          out.push(s.args.map(function (a) { return String(ev(a, s.line)); }).join(" "));
+          out.push(s.args.map(function (a) { return String(unwrap(ev(a, s.line))); }).join(" "));
           if (out.join("\n").length > 50000) throw new Error("Saída demasiado longa.");
           break;
         case "ler": {
@@ -639,11 +663,19 @@ fimpara
   const code = document.getElementById("code");
   const gutter = document.getElementById("gutter");
   const out = document.getElementById("out");
-  function updateGutter() {
+  function updateGutter(errLine) {
     const n = code.value.split("\n").length;
     let s = "";
-    for (let i = 1; i <= n; i++) s += i + (i < n ? "\n" : "");
-    gutter.textContent = s;
+    for (let i = 1; i <= n; i++) {
+      const bit = i === errLine ? '<span class="bad-line">' + i + "</span>" : String(i);
+      s += bit + (i < n ? "\n" : "");
+    }
+    gutter.innerHTML = s;
+    if (errLine) {
+      const lineH = parseFloat(getComputedStyle(code).lineHeight) || 22;
+      code.scrollTop = Math.max(0, (errLine - 2) * lineH);
+      gutter.scrollTop = code.scrollTop;
+    }
   }
   function syncScroll() { gutter.scrollTop = code.scrollTop; }
   code.addEventListener("input", updateGutter);
@@ -663,14 +695,18 @@ fimpara
   function go() {
     out.className = "";
     out.textContent = "";
+    updateGutter(0);
     try {
       const ast = new Parser(tokenize(code.value)).program();
       const text = run(ast, document.getElementById("stdin").value);
       out.textContent = text || "(sem saída)";
       out.className = "ok";
     } catch (err) {
-      out.textContent = "Erro: " + (err && err.message ? err.message : String(err));
+      const msg = err && err.message ? err.message : String(err);
+      out.textContent = "Erro: " + msg;
       out.className = "err";
+      const m = /linha\s+(\d+)/i.exec(msg);
+      if (m) updateGutter(Number(m[1]));
     }
   }
   document.getElementById("run").addEventListener("click", go);
