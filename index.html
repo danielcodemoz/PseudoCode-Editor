@@ -215,7 +215,9 @@
       font-size: 0.88rem;
       text-align: center;
     }
-  </style>
+  .grid>*{min-width:0}.editor{grid-template-columns:2.8rem minmax(0,1fr)}#code:focus-visible{outline:2px inset var(--accent);outline-offset:-2px}button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.panel h2{font-size:.9rem;letter-spacing:.05em;background:var(--header-wash);color:var(--accent)}.editor-keys{font-size:.85rem;color:var(--muted);margin:.5rem 0}.bar button,.bar select{min-height:44px}#stdin{width:100%}@media(max-width:520px){main{width:calc(100% - 1rem)}.panel{min-height:300px}.editor{min-height:280px}.header-right{flex-wrap:wrap}.site-header{padding:.8rem}}
+.panel{box-shadow:0 8px 24px var(--accent-dim)}.editor #code{caret-color:var(--accent)}.bar{padding:.5rem;background:var(--card);border:1px solid var(--line);border-radius:12px}.bar label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}textarea,pre{scrollbar-width:thin;scrollbar-color:var(--gutter) transparent}.btn-gold{box-shadow:0 3px 0 var(--chip-border)}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -233,7 +235,7 @@
       <span class="kw">escrever</span><span class="kw">ler</span><span class="kw">inteiro</span>
     </div>
     <div class="bar">
-      <button class="btn-gold" type="button" id="run">Correr</button>
+      <button class="btn-gold" type="button" id="run" title="Ctrl+Enter">▶ Correr</button>
       <button type="button" id="clear-out">Limpar saída</button>
       <label>
         Exemplos
@@ -248,12 +250,13 @@
         </select>
       </label>
     </div>
+    <p id="editor-keys" class="editor-keys">Ctrl+Enter: correr · Tab: indentar · Esc: sair do editor · Shift+Tab: voltar</p>
     <div class="grid">
       <section class="panel">
         <h2>Programa</h2>
         <div class="editor">
-          <pre id="gutter">1</pre>
-          <textarea id="code" spellcheck="false" aria-label="Pseudocódigo">escrever "Olá, Willow!"
+          <pre id="gutter" aria-hidden="true">1</pre>
+          <textarea id="code" spellcheck="false" aria-label="Pseudocódigo" aria-describedby="editor-keys">escrever "Olá, Willow!"
 escrever "Vamos contar:"
 inteiro i
 para i de 1 até 5 faça
@@ -264,7 +267,7 @@ fimpara
       </section>
       <section class="panel">
         <h2>Saída</h2>
-        <pre id="out"></pre>
+        <pre id="out" role="status" aria-live="polite"></pre>
         <label class="small" for="stdin">Entrada para <span class="kw">ler</span> (uma linha por valor)</label>
         <textarea id="stdin" placeholder="valores para ler…"></textarea>
       </section>
@@ -629,7 +632,7 @@ fimpara
           if (ip >= inputs.length) throw new Error("Na linha " + s.line + ": não há mais valores em Entrada para ler");
           let raw = inputs[ip++];
           const n = Number(raw);
-          env[s.id] = (raw !== "" && !Number.isNaN(n) && /^-?\d+$/.test(String(raw).trim())) ? n : raw;
+          env[s.id] = /^-?\d+$/.test(raw.trim()) && Number.isFinite(n) ? n : /^-?\d+\.\d+$/.test(raw.trim()) && Number.isFinite(n) ? pack(n,true) : raw;
           break;
         }
         case "inteiro":
@@ -646,6 +649,7 @@ fimpara
           const b = num(ev(s.to, s.line), s.line);
           const dir = a <= b ? 1 : -1;
           for (env[s.id] = a; dir > 0 ? env[s.id] <= b : env[s.id] >= b; env[s.id] += dir) {
+            step();
             exec(s.body);
           }
           break;
@@ -678,11 +682,12 @@ fimpara
     }
   }
   function syncScroll() { gutter.scrollTop = code.scrollTop; }
-  code.addEventListener("input", updateGutter);
+  code.addEventListener("input", () => updateGutter());
   code.addEventListener("scroll", syncScroll);
   code.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); go(); }
-    if (e.key === "Tab") {
+    if(e.key==="Escape"){document.getElementById("run").focus();return;}
+    if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       const a = code.selectionStart, b = code.selectionEnd;
       code.value = code.value.slice(0, a) + "  " + code.value.slice(b);
