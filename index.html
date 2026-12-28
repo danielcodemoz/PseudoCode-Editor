@@ -218,6 +218,20 @@
   .grid>*{min-width:0}.editor{grid-template-columns:2.8rem minmax(0,1fr)}#code:focus-visible{outline:2px inset var(--accent);outline-offset:-2px}button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.panel h2{font-size:.9rem;letter-spacing:.05em;background:var(--header-wash);color:var(--accent)}.editor-keys{font-size:.85rem;color:var(--muted);margin:.5rem 0}.bar button,.bar select{min-height:44px}#stdin{width:100%}@media(max-width:520px){main{width:calc(100% - 1rem)}.panel{min-height:300px}.editor{min-height:280px}.header-right{flex-wrap:wrap}.site-header{padding:.8rem}}
 .panel{box-shadow:0 8px 24px var(--accent-dim)}.editor #code{caret-color:var(--accent)}.bar{padding:.5rem;background:var(--card);border:1px solid var(--line);border-radius:12px}.bar label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}textarea,pre{scrollbar-width:thin;scrollbar-color:var(--gutter) transparent}.btn-gold{box-shadow:0 3px 0 var(--chip-border)}
 </style>
+<style>
+.lab-tools{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.8rem 1rem;margin:1rem 0;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--card,var(--panel)));font-variant-numeric:tabular-nums}
+.lab-tools>*{min-width:0;max-width:100%}
+.lab-tools :is(button,select,input){background:var(--card,var(--panel));border:1px solid color-mix(in srgb,currentColor 21%,transparent);color:var(--text);min-height:40px;padding:.5rem .75rem;border-radius:10px;font:inherit;font-size:.88rem}
+.lab-tools button{cursor:pointer;font-weight:600}
+.lab-tools button:is(:hover,[aria-pressed=true]){color:var(--accent);border-color:currentColor;background:var(--accent-dim)}
+.lab-tools small{color:var(--muted)}
+.lab-tools strong{margin-right:auto}
+main :is(input,select,button,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main :is(.panel,.card){min-width:0}
+@media(max-width:520px){.lab-tools{padding:.65rem;gap:.5rem}.lab-tools strong{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){main *,main *:before{transition:none!important}}
+.draft small{flex:1 0 100%}.draft strong{font-family:monospace}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -234,7 +248,13 @@
       <span class="kw">se</span><span class="kw">senão</span><span class="kw">para</span><span class="kw">enquanto</span>
       <span class="kw">escrever</span><span class="kw">ler</span><span class="kw">inteiro</span>
     </div>
-    <div class="bar">
+    <div class="lab-tools draft">
+        <strong id="cursor"></strong>
+        <button type="button" id="save-draft">Guardar rascunho</button>
+        <button type="button" id="restore">Recuperar</button>
+        <small role="status" id="draft-msg">Guardado apenas neste browser ao clicar.</small>
+      </div>
+      <div class="bar">
       <button class="btn-gold" type="button" id="run" title="Ctrl+Enter">▶ Correr</button>
       <button type="button" id="clear-out">Limpar saída</button>
       <label>
@@ -667,7 +687,36 @@ fimpara
   const code = document.getElementById("code");
   const gutter = document.getElementById("gutter");
   const out = document.getElementById("out");
+  const stdinBox = document.getElementById("stdin");
+  const draftMessage = document.getElementById("draft-msg");
+  const draftKey = "pseudocode.draft.v1";
+  document.getElementById("save-draft").onclick = () => {
+    try {
+      localStorage.setItem(draftKey, JSON.stringify([code.value, stdinBox.value]));
+      draftMessage.textContent = "Código e entrada guardados neste browser.";
+    } catch { draftMessage.textContent = "Não foi possível guardar."; }
+  };
+  document.getElementById("restore").onclick = () => {
+    try {
+      const [source, input] = JSON.parse(localStorage.getItem(draftKey));
+      if (typeof source !== "string" || typeof input !== "string") throw Error();
+      if ((source !== code.value || input !== stdinBox.value) && (code.value || stdinBox.value)
+        && !confirm("Substituir o código e a entrada actuais pelo rascunho?")) return;
+      code.value = source;
+      stdinBox.value = input;
+      document.getElementById("out").textContent = "";
+      updateGutter();
+      code.focus();
+      draftMessage.textContent = "Rascunho recuperado.";
+    } catch { draftMessage.textContent = "Nenhum rascunho disponível."; }
+  };
+  function showPosition() {
+    const before = code.value.slice(0,code.selectionStart).split("\n");
+    document.getElementById("cursor").textContent = "Ln " + before.length + " · Col " + (before.at(-1).length+1);
+  }
+  code.addEventListener("selectionchange", showPosition);
   function updateGutter(errLine) {
+    showPosition();
     const n = code.value.split("\n").length;
     let s = "";
     for (let i = 1; i <= n; i++) {
