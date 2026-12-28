@@ -232,6 +232,13 @@ main :is(.panel,.card){min-width:0}
 @media(prefers-reduced-motion:reduce){main *,main *:before{transition:none!important}}
 .draft small{flex:1 0 100%}.draft strong{font-family:monospace}
 </style>
+<style>
+.site-header{backdrop-filter:blur(16px);gap:10px}.header-right{gap:8px;align-items:center}main h1{letter-spacing:-.042em;line-height:1.13;text-wrap:balance}.lead{max-width:70ch;line-height:1.65}.card{border-radius:16px;box-shadow:0 5px 22px #13273e0b}.btn,.btn-ghost,.btn-gold{min-height:38px}main :is(input,select,textarea){max-width:100%;min-width:0}main :is(.card,.panel){min-width:0}@media(max-width:540px){.site-header{flex-wrap:wrap}.header-right{flex-wrap:wrap;justify-content:flex-end}main h1{font-size:clamp(1.7rem,7vw,2.2rem)}main .card{padding:14px}.toolbar,.actions{flex-wrap:wrap}}
+#code,#stdin,#out{font:500 .94rem/1.7 Consolas,monospace;tab-size:4;padding:14px}#code{caret-color:var(--accent);background:linear-gradient(90deg,var(--accent-dim) 3px,transparent 3px),var(--bg)}.panel{border-radius:14px;box-shadow:0 6px 22px #091d3512}.bar{gap:10px;flex-wrap:wrap}#run{min-width:110px;min-height:44px}#out{overflow-wrap:anywhere;white-space:pre-wrap}.kw{border-radius:6px}
+:is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid var(--accent,#879efa);outline-offset:3px}
+@media(pointer:coarse){button:not(.cell){min-height:40px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,input{transition:none!important}}
+</style>
 </head>
 <body>
   <header class="site-header">
